@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-//import 'package:get/get_utils/src/extensions/context_extensions.dart';
+import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:acs314_project/configs/api.dart';
+import 'package:acs314_project/controllers/usercontroller.dart';
 
 class AddExpenseScreen extends StatefulWidget {
-  const AddExpenseScreen({super.key});
+  final VoidCallback? onSaved;
+  const AddExpenseScreen({super.key, this.onSaved});
 
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -17,6 +20,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   double amount = 0;
   String category = 'Food';
   DateTime selectedDate = DateTime.now();
+  bool _isSaving = false;
 
   final List<String> categories = [
     'Food',
@@ -26,46 +30,68 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     'Other',
   ];
 
+  void _message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> saveExpense() async {
+    final user = Get.isRegistered<UserController>()
+        ? Get.find<UserController>()
+        : Get.put(UserController(), permanent: true);
+    final userId = user.id.value;
+
+    if (userId == 0) {
+      _message("Please log in first");
+      return;
+    }
+
+    setState(() => _isSaving = true);
     try {
-      var response = await http.post(
-        Uri.parse("http://192.168.11.28/rootfolder/save_expenses.php"),
-        body: {
-          'title': title,
-          'amount': amount.toString(),
-          'category': category,
-          'expense_date': selectedDate.toIso8601String().split('T')[0],
-        },
-      );
+      final response = await http
+          .post(
+            Uri.parse("$baseUrl/save_expenses.php"),
+            body: {
+              'user_id': userId.toString(),
+              'title': title,
+              'amount': amount.toString(),
+              'category': category,
+              'expense_date': selectedDate.toIso8601String().split('T')[0],
+            },
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (!mounted) return;
 
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200 && data["success"] == 1) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Expense Saved")));
-        Navigator.pop(context, true);
+        _message("Expense Saved");
+        _formKey.currentState!.reset();
+        setState(() {
+          category = 'Food';
+          selectedDate = DateTime.now();
+        });
+
+        if (widget.onSaved != null) {
+          widget.onSaved!(); // used when this screen is a tab
+        } else {
+          Navigator.pop(context, true); // used when pushed as its own page
+        }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(data["message"] ?? "Failed to save")),
-        );
+        _message(data["message"] ?? "Failed to save");
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      _message("Error: $e");
     }
+    if (mounted) setState(() => _isSaving = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Add Expense")),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: SingleChildScrollView(
         child: Form(
           key: _formKey,
           child: Column(
@@ -91,7 +117,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                   return null;
                 },
               ),
-              DropdownButtonFormField(
+              DropdownButtonFormField<String>(
                 value: category,
                 items: categories
                     .map((e) => DropdownMenuItem(value: e, child: Text(e)))
@@ -117,14 +143,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
               ),
               const SizedBox(height: 20),
               ElevatedButton(
-                onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    _formKey.currentState!.save();
-                    saveExpense();
-                  }
-                },
-                child: const Text("Save Expense"),
-                style: ElevatedButton.styleFrom(),
+                onPressed: _isSaving
+                    ? null
+                    : () {
+                        if (_formKey.currentState!.validate()) {
+                          _formKey.currentState!.save();
+                          saveExpense();
+                        }
+                      },
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text("Save Expense"),
               ),
             ],
           ),

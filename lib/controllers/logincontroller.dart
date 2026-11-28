@@ -1,39 +1,40 @@
-import 'package:get/state_manager.dart';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:acs314_project/configs/api.dart';
+import 'package:acs314_project/controllers/usercontroller.dart';
 
 class LoginController extends GetxController {
-  var username;
-  var password;
   var isPasswordVisible = false.obs;
-
-  Future<Map<String, dynamic>> login(String user, String pass) async {
-    username = user;
-    password = pass;
-
-    try {
-      final response = await http.get(
-        Uri.parse(
-          "http://192.168.11.28/rootfolder/login.php?email=$username&password=$password",
-        ),
-      );
-
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-
-      if (response.statusCode == 200 && data['success'] == 1) {
-        return data;
-      }
-
-      return {
-        'success': 0,
-        'message': data['message'] ?? 'Invalid email or password',
-      };
-    } catch (e) {
-      return {'success': 0, 'message': 'Unable to reach the server: $e'};
-    }
-  }
 
   void togglePasswordVisibility() {
     isPasswordVisible.value = !isPasswordVisible.value;
+  }
+
+  Future<Map<String, dynamic>> login(String username, String password) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse("$baseUrl/login.php"),
+            body: {"username": username.trim(), "password": password.trim()},
+          )
+          .timeout(const Duration(seconds: 10));
+
+      debugPrint("LOGIN RESPONSE: ${response.body}");
+
+      final data = Map<String, dynamic>.from(jsonDecode(response.body));
+
+      if (data['success'] == 1) {
+        final user = Get.isRegistered<UserController>()
+            ? Get.find<UserController>()
+            : Get.put(UserController(), permanent: true);
+        user.setUser(data);
+      }
+      return data;
+    } catch (e) {
+      debugPrint("LOGIN ERROR: $e");
+      return {"success": 0, "message": "Could not reach the server: $e"};
+    }
   }
 }

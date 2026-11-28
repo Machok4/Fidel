@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:acs314_project/configs/colors.dart';
+import 'package:acs314_project/configs/api.dart';
+
+// Use localhost while testing in Chrome on the same PC as XAMPP.
+// For a real phone, change this to your PC's IP, e.g. http://192.168.11.28
+//const String baseUrl = "http://localhost/rootfolder";
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -21,6 +26,21 @@ class _SignUpPageState extends State<SignUpPage> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
+  @override
+  void dispose() {
+    _firstnameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   Future<void> signUp() async {
     String firstname = _firstnameController.text.trim();
     String email = _emailController.text.trim();
@@ -31,47 +51,44 @@ class _SignUpPageState extends State<SignUpPage> {
         email.isEmpty ||
         password.isEmpty ||
         confirmPassword.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill in all fields")),
-      );
+      _showMessage("Please fill in all fields");
       return;
     }
 
     if (password != confirmPassword) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Passwords do not match")));
+      _showMessage("Passwords do not match");
       return;
     }
 
     setState(() => _isLoading = true);
 
     try {
-      final response = await http.get(
-        Uri.parse(
-          "http://192.168.11.28/rootfolder/create.php?firstname=$firstname&email=$email&password=$password&confirmPassword=$confirmPassword",
-        ),
+      final response = await http.post(
+        Uri.parse("$baseUrl/create.php"),
+        body: {
+          "firstname": firstname,
+          "email": email,
+          "password": password,
+          "confirmPassword": confirmPassword,
+        },
       );
 
       final data = jsonDecode(response.body);
 
+      if (!mounted) return;
+
       if (data['success'] == 1) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Account created successfully!")),
-        );
+        _showMessage("Account created successfully!");
         Navigator.pop(context);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Sign up failed. Try again.")),
-        );
+        _showMessage(data['message'] ?? "Sign up failed. Try again.");
       }
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      if (!mounted) return;
+      _showMessage("Error: $e");
     }
 
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _isLoading = false);
   }
 
   @override

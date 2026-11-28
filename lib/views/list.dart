@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'package:acs314_project/views/addexpense.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
-import '../models/money_model.dart';
-
+import 'package:acs314_project/configs/api.dart';
+import 'package:acs314_project/controllers/usercontroller.dart';
+import 'package:acs314_project/models/money_model.dart';
 
 class ListPage extends StatefulWidget {
   const ListPage({super.key});
@@ -15,22 +16,28 @@ class ListPage extends StatefulWidget {
 class _ListPageState extends State<ListPage> {
   List<Money> expenses = [];
   bool isLoading = true;
+  String? errorMessage;
 
   Future<void> fetchExpenses() async {
-    try {
-      final response = await http.get(
-        Uri.parse("http://192.168.11.28/rootfolder/get_expenses.php"),
-      );
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
 
-      if (response.statusCode != 200) {
-        setState(() => isLoading = false);
-        return;
-      }
+    try {
+      final userId = Get.find<UserController>().id.value;
+      final response = await http
+          .get(Uri.parse("$baseUrl/get_expenses.php?user_id=$userId"))
+          .timeout(const Duration(seconds: 10));
 
       final data = jsonDecode(response.body);
+      if (!mounted) return;
 
       if (data["success"] != 1) {
-        setState(() => isLoading = false);
+        setState(() {
+          isLoading = false;
+          errorMessage = data["message"] ?? "Could not load expenses";
+        });
         return;
       }
 
@@ -41,18 +48,11 @@ class _ListPageState extends State<ListPage> {
         isLoading = false;
       });
     } catch (e) {
-      setState(() => isLoading = false);
-    }
-  }
-
-  Future<void> _goToAddExpense() async {
-    final result = await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const AddExpenseScreen()),
-    );
-
-    if (result == true) {
-      fetchExpenses();
+      if (!mounted) return;
+      setState(() {
+        isLoading = false;
+        errorMessage = "Error: $e";
+      });
     }
   }
 
@@ -64,39 +64,60 @@ class _ListPageState extends State<ListPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Your Expenses")),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _goToAddExpense,
-        child: const Icon(Icons.add),
-      ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : expenses.isEmpty
-          ? const Center(child: Text("No expenses found"))
-          : ListView.builder(
-              itemCount: expenses.length,
-              itemBuilder: (context, index) {
-                final item = expenses[index];
-                return Card(
-                  margin: const EdgeInsets.all(8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      child: Text(item.category[0].toUpperCase()),
-                    ),
-                    title: Text(item.title),
-                    subtitle: Text("${item.category} | ${item.expenseDate}"),
-                    trailing: Text(
-                      "KSH ${item.amount.toStringAsFixed(2)}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ),
-                );
-              },
+    if (isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(errorMessage!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: fetchExpenses,
+                child: const Text("Retry"),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (expenses.isEmpty) {
+      return const Center(child: Text("No expenses found"));
+    }
+
+    return RefreshIndicator(
+      onRefresh: fetchExpenses,
+      child: ListView.builder(
+        itemCount: expenses.length,
+        itemBuilder: (context, index) {
+          final item = expenses[index];
+          return Card(
+            margin: const EdgeInsets.all(8),
+            child: ListTile(
+              leading: CircleAvatar(
+                child: Text(
+                  item.category.isEmpty ? '?' : item.category[0].toUpperCase(),
+                ),
+              ),
+              title: Text(item.title),
+              subtitle: Text("${item.category} | ${item.expenseDate}"),
+              trailing: Text(
+                "KSH ${item.amount.toStringAsFixed(2)}",
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green,
+                ),
+              ),
             ),
+          );
+        },
+      ),
     );
   }
 }

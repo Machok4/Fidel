@@ -1,14 +1,7 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:acs314_project/configs/colors.dart';
 import 'package:acs314_project/controllers/logincontroller.dart';
-import 'package:flutter/material.dart';
-import 'package:get/get_core/src/get_main.dart';
-import 'package:get/get_instance/src/extension_instance.dart';
-import 'package:get/get_navigation/src/extension_navigation.dart';
-import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
-
-LoginController loginController = Get.put(LoginController());
-TextEditingController usernameController = TextEditingController();
-TextEditingController passwordController = TextEditingController();
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,30 +11,69 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final LoginController loginController = Get.put(LoginController());
+  final TextEditingController usernameController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleLogin() async {
+    if (usernameController.text.trim().isEmpty ||
+        passwordController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Enter your email and password")),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    final result = await loginController.login(
+      usernameController.text,
+      passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (result['success'] == 1) {
+      Get.offAllNamed("/homescreen");
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.red,
+          content: Text(result['message'] ?? "Invalid username or password"),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color.fromARGB(255, 255, 255, 255),
-        title: Text(
+        backgroundColor: Colors.white,
+        title: const Text(
           "LOGIN SCREEN",
-          style: TextStyle(color: Colors.white, fontSize: 20),
+          style: TextStyle(color: Colors.black, fontSize: 20),
         ),
       ),
       body: Padding(
         padding: const EdgeInsets.all(15.0),
         child: SingleChildScrollView(
           child: Column(
-            //mainAxisAlignment: MainAxisAlignment.center,
-            //crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Image.asset('assets/loginimage.jpg.jpg', height: 100, width: 100),
-              Text(
+              const Text(
                 "Login Screen",
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
               ),
-              SizedBox(height: 20),
-              Row(
+              const SizedBox(height: 20),
+              const Row(
                 children: [
                   Text(
                     "Enter username",
@@ -51,19 +83,17 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               TextField(
                 controller: usernameController,
+                keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10.0),
                   ),
                   hintText: "Use email or phone number",
-
-                  prefixIcon: Icon(Icons.person),
+                  prefixIcon: const Icon(Icons.person),
                 ),
               ),
-              //SizedBox(height: 30),
-              Padding(padding: const EdgeInsets.fromLTRB(10, 0, 0, 0)),
-
-              Row(
+              const SizedBox(height: 12),
+              const Row(
                 children: [
                   Text(
                     "Enter password",
@@ -81,50 +111,41 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     hintText: "Don't use an easy password",
                     suffixIcon: GestureDetector(
-                      onTap: () {
-                        loginController.togglePasswordVisibility();
-                      },
+                      onTap: loginController.togglePasswordVisibility,
                       child: Icon(
                         loginController.isPasswordVisible.value
                             ? Icons.visibility
                             : Icons.visibility_off,
                       ),
                     ),
-                    prefixIcon: Icon(Icons.lock),
+                    prefixIcon: const Icon(Icons.lock),
                   ),
                 ),
               ),
-              SizedBox(height: 30),
+              const SizedBox(height: 30),
               MaterialButton(
-                onPressed: () async {
-                  final result = await loginController.login(
-                    usernameController.text,
-                    passwordController.text,
-                  );
-                  if (result['success'] == 1) {
-                    Get.offAndToNamed("/homescreen");
-                  } else {
-                    Get.snackbar(
-                      "Login Failed",
-                      result['message'] ?? "Invalid username or password",
-                      progressIndicatorBackgroundColor: Colors.red,
-                      backgroundColor: Colors.red,
-                      colorText: Colors.white,
-                    );
-                  }
-                },
+                onPressed: _isLoading ? null : _handleLogin,
                 color: Colors.green,
                 minWidth: double.infinity,
                 height: 50,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20.0),
                 ),
-                child: Text(
-                  "Login",
-                  style: TextStyle(color: Colors.white, fontSize: 20),
-                ),
+                child: _isLoading
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Text(
+                        "Login",
+                        style: TextStyle(color: Colors.white, fontSize: 20),
+                      ),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.fromLTRB(8.0, 5.0, 10.0, 0.0),
                 child: Row(
@@ -132,23 +153,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Row(
                       children: [
-                        Text("Don't have an account??"),
-                        SizedBox(width: 6),
+                        const Text("Don't have an account??"),
+                        const SizedBox(width: 6),
                         GestureDetector(
-                          child: Text(
+                          child: const Text(
                             "Sign up",
                             style: TextStyle(color: Colors.blue),
                           ),
-                          onTap: () {
-                            Get.toNamed("/signup");
-                          },
+                          onTap: () => Get.toNamed("/signup"),
                         ),
                       ],
                     ),
                     Row(
                       children: [
-                        Text("Forgot password??"),
-                        SizedBox(width: 6),
+                        const Text("Forgot password??"),
+                        const SizedBox(width: 6),
                         Text(
                           "Reset password",
                           style: TextStyle(color: primaryColor),
