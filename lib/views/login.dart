@@ -67,7 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           child: Column(
             children: [
-              Image.asset('assets/loginimage.jpg.jpg', height: 100, width: 100),
+              Image.asset('assets/LoginImage.jpg', height: 250, width: 250),
               const Text(
                 "Login Screen",
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
